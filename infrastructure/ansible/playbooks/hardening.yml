@@ -1,0 +1,36 @@
+---
+- name: NRB Banking Lab Linux Baseline
+  hosts: banking_app
+  become: true
+
+  tasks:
+    - name: Update APT package cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Install security packages
+      ansible.builtin.apt:
+        name:
+          - unattended-upgrades
+          - fail2ban
+          - auditd
+        state: present
+
+    - name: Ensure auditd is enabled
+      ansible.builtin.service:
+        name: auditd
+        enabled: true
+        state: started
+
+    - name: Ensure fail2ban is enabled
+      ansible.builtin.service:
+        name: fail2ban
+        enabled: true
+        state: started
+
+    - name: Ensure unattended upgrades is enabled
+      ansible.builtin.service:
+        name: unattended-upgrades
+        enabled: true
+        state: started
