@@ -1,4 +1,34 @@
 # Central-bank-enterprise-cicd-devsecops-platform
+NRB Enterprise Banking CI/CD and DevSecOps Platform
+
+## Project Overview
+
+Educational Central Banking Infrastructure DevOps
+and DevSecOps automation platform.
+
+This project simulates secure CI/CD workflows for
+banking APIs, transaction processing and regulatory
+reporting systems.
+
+It is not connected to real NRB infrastructure.
+
+## Technology Stack
+
+- Python
+- FastAPI
+- PostgreSQL
+- SQLAlchemy
+- Docker
+- Docker Compose
+- GitHub Actions
+- Jenkins
+- Kubernetes
+- Terraform
+- Ansible
+- Argo CD
+- Prometheus
+- Grafana
+
 nrb-enterprise-cicd-devsecops-platform/
 │
 ├── .github/
