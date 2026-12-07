@@ -1,0 +1,106 @@
+
+  integration-tests:
+    name: PostgreSQL Integration Testing
+
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: banking_user
+          POSTGRES_PASSWORD: ci_lab_password
+          POSTGRES_DB: banking_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U banking_user -d banking_db"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    defaults:
+      run:
+        working-directory: application/backend
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Start FastAPI
+        env:
+          DATABASE_URL: postgresql+psycopg://banking_user:ci_lab_password@localhost:5432/banking_db
+        run: |
+          nohup uvicorn app.main:app \
+            --host 127.0.0.1 \
+            --port 8000 > server.log 2>&1 &
+
+      - name: Wait for API
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/health/ready; then
+              exit 0
+            fi
+            sleep 2
+          done
+
+          cat server.log
+          exit 1
+
+      - name: Test Transaction API
+        run: |
+          python - <<'PY'
+          import json
+          import urllib.request
+
+          base = "http://127.0.0.1:8000"
+
+          payload = {
+              "source_account": "NRB000000001",
+              "destination_account": "NRB000000002",
+              "amount": "2500.50",
+              "currency": "NPR"
+          }
+
+          request = urllib.request.Request(
+              base + "/api/v1/transactions",
+              data=json.dumps(payload).encode(),
+              headers={"Content-Type": "application/json"},
+              method="POST"
+          )
+
+          with urllib.request.urlopen(request) as response:
+              assert response.status == 201
+              created = json.loads(response.read())
+
+          request = urllib.request.Request(
+              base + "/api/v1/transactions"
+          )
+
+          with urllib.request.urlopen(request) as response:
+              records = json.loads(response.read())
+
+          assert any(
+              item["id"] == created["id"]
+              for item in records
+          )
+
+          print("POSTGRESQL INTEGRATION TEST PASSED")
+          PY
+
+      - name: Upload Server Logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-server-logs
+          path: application/backend/server.log
