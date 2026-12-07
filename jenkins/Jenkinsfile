@@ -1,0 +1,109 @@
+
+pipeline {
+
+    agent {
+        label 'windows'
+    }
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        buildDiscarder(
+            logRotator(
+                numToKeepStr: '20'
+            )
+        )
+    }
+
+    environment {
+        IMAGE_NAME = 'nrb-banking-api'
+        IMAGE_TAG = 'ci'
+    }
+
+    stages {
+
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Environment Validation') {
+            steps {
+                bat 'git --version'
+                bat 'python --version'
+                bat 'docker --version'
+            }
+        }
+
+        stage('Install Dependencies') {
+            steps {
+                dir('application/backend') {
+                    bat '''
+                        python -m venv .venv
+                        .venv\\Scripts\\python.exe -m pip install --upgrade pip
+                        .venv\\Scripts\\pip.exe install -r requirements.txt
+                    '''
+                }
+            }
+        }
+
+        stage('Code Quality') {
+            steps {
+                dir('application/backend') {
+                    bat '''
+                        .venv\\Scripts\\ruff.exe check app tests
+                    '''
+                }
+            }
+        }
+
+        stage('Unit Tests') {
+            steps {
+                dir('application/backend') {
+                    bat '''
+                        .venv\\Scripts\\pytest.exe -v --junitxml=pytest-report.xml
+                    '''
+                }
+            }
+            post {
+                always {
+                    junit(
+                        allowEmptyResults: true,
+                        testResults: 'application/backend/pytest-report.xml'
+                    )
+                }
+            }
+        }
+
+        stage('Docker Build') {
+            steps {
+                bat '''
+                    docker build -t %IMAGE_NAME%:%IMAGE_TAG% application\\backend
+                '''
+            }
+        }
+
+        stage('Docker Image Validation') {
+            steps {
+                bat '''
+                    docker image inspect %IMAGE_NAME%:%IMAGE_TAG%
+                '''
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'NRB CI PIPELINE SUCCESS'
+        }
+
+        failure {
+            echo 'NRB CI PIPELINE FAILED - CHECK LOGS'
+        }
+
+        always {
+            echo 'CI execution completed.'
+        }
+    }
+}
